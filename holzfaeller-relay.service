@@ -1,0 +1,12 @@
+[Unit]
+Description=Holzfäller GmbH Mehrspieler-Server
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/node /var/www/holzfaeller/relay.js
+Environment=PORT=8090
+Restart=always
+User=www-data
+
+[Install]
+WantedBy=multi-user.target

@@ -560,6 +560,13 @@ async function roomTransport(c){const room=await getRoom();if(!room)return null;
  for(let i=0;i<60&&!t.id;i++){const me=r.peers().find(p=>p.isMe&&p.sameTab);if(me)t.id=me.peer;else await sleep(100)}
  if(!t.id){t.close();throw new Error('Keine Verbindung zum Spielraum.')}
  return t}
+async function relayTransport(c){if(!/^https?:$/.test(location.protocol))return null;try{const r=await fetch('relay/ping',{cache:'no-store'});if(!r.ok)return null;const j=await r.json();if(!j||!j.ok)return null}catch(_){return null}
+ const id=Math.random().toString(36).slice(2,10),url='relay/holz-'+c.toLowerCase()+'/'+id,t={id,pm:{},mine:null,alive:true,busy:false,rx:0};
+ const pump=async()=>{if(!t.alive||t.busy||!t.mine)return;t.busy=true;try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(t.mine),cache:'no-store'});if(r.ok){const j=await r.json();t.pm=j.peers||{};t.rx=performance.now()}}catch(_){}t.busy=false};
+ t.iv=setInterval(pump,90);t.setBlob=b=>{t.mine=b};
+ t.peers=()=>performance.now()-t.rx>3500?[]:Object.entries(t.pm).map(([k,v])=>({id:k,blob:k===id?t.mine:v,me:k===id}));
+ t.close=()=>{t.alive=false;clearInterval(t.iv)};return t}
+function bothTransport(rt,pt){return{id:rt.id,setBlob:b=>{pt.extra=rt.peers().filter(p=>!p.me&&p.blob);rt.setBlob(b);pt.setBlob(b)},peers:()=>rt.peers().concat(pt.peers().filter(p=>!p.me)),close:()=>{rt.close();pt.close()}}}
 function loadScript(src){return new Promise((res,rej)=>{if(typeof Peer!=='undefined')return res();const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Mehrspieler-Baustein konnte nicht geladen werden. Bist du online?'));document.head.appendChild(s)})}
 async function peerTransport(c,host){
  await loadScript('https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js');
@@ -570,7 +577,7 @@ async function peerTransport(c,host){
    p.on('open',()=>{done=true;res(t)});
    p.on('error',e=>fail(new Error(e.type==='unavailable-id'?'Dieser Code ist gerade belegt. Versuch es nochmal.':'Verbindung fehlgeschlagen ('+e.type+').')));
    p.on('connection',cn=>{t.conns.set(cn.peer,cn);cn.on('data',d=>{if(d&&typeof d==='object')t.blobs.set(cn.peer,d)});cn.on('close',()=>{t.conns.delete(cn.peer);t.blobs.delete(cn.peer)})});
-   t.setBlob=b=>{t.mine=b;const all={host:b};for(const[k,v]of t.blobs)all[k]=v;for(const cn of t.conns.values())if(cn.open)try{cn.send(all)}catch(_){}};
+   t.setBlob=b=>{t.mine=b;const all={host:b};for(const[k,v]of t.blobs)all[k]=v;for(const p of t.extra||[])all['r'+p.id]=p.blob;for(const cn of t.conns.values())if(cn.open)try{cn.send(all)}catch(_){}};
    t.peers=()=>{const a=[{id:'host',blob:t.mine,me:true}];for(const[k,v]of t.blobs)a.push({id:k,blob:v,me:false});return a};
   }else{const p=t.p=new Peer();
    p.on('open',id=>{t.id=id;const cn=p.connect('holzgmbh-'+c,{reliable:true});const to=setTimeout(()=>fail(new Error('Kein Spiel mit diesem Code gefunden.')),9000);
@@ -604,7 +611,13 @@ async function start(mode){
  if(mode==='join'&&!/^[A-Z2-9]{5}$/.test(c)){lobbyMsg('Der Code hat 5 Zeichen, zum Beispiel K7QXP.');return}
  if(!M.name){lobbyMsg('Gib zuerst deinen Namen ein, damit die anderen dich erkennen.');nm.focus();return}
  setBusy(true);lobbyMsg('Verbinde …');
- try{let t=await roomTransport(c);if(!t)t=await peerTransport(c,mode==='host');
+ try{let t=null;
+  const lt=await relayTransport(c);
+  if(lt&&mode==='host')t=lt;
+  else if(lt){lobbyMsg('Suche das Spiel …');for(let i=0;i<50&&!lt.peers().some(p=>p.blob&&p.blob.h&&!p.me);i++){lt.setBlob(myBlob());await sleep(100)}if(lt.peers().some(p=>p.blob&&p.blob.h&&!p.me))t=lt;else{lt.close();throw new Error('Kein Spiel mit diesem Code gefunden.')}}
+  else if(mode==='host'){const rt=await roomTransport(c).catch(()=>null),pt=await peerTransport(c,true).catch(e=>{if(!rt)throw e;return null});t=rt&&pt?bothTransport(rt,pt):rt||pt}
+  else{const rt=await roomTransport(c).catch(()=>null);if(rt){lobbyMsg('Suche das Spiel …');for(let i=0;i<40&&!rt.peers().some(p=>p.blob&&p.blob.h&&!p.me);i++)await sleep(100);if(rt.peers().some(p=>p.blob&&p.blob.h&&!p.me))t=rt;else rt.close()}
+   if(!t){lobbyMsg('Suche das Spiel über das Internet …');t=await peerTransport(c,false)}}
   T=t;code=c;myId=t.id;role=mode==='host'?'host':'client';
   if(role==='host')loadWorld();else{W=WDEF();W.money=0;resetTrees();WK.length=0}
   resetSession();lastHost=performance.now();closeLobby();
