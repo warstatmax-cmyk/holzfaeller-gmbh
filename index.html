@@ -241,8 +241,8 @@ function saveMe(){sv(KME,M)}
 /* ---------- Zustand ---------- */
 const P={x:155,y:1000,face:0,stun:0,swing:0,walk:0,mv:0,chopT:0};
 const keys={};let target=null,pressing=false,panelOpen=false,tab='jobs',inMill=false,wasInMill=false,sellHere=null,shake=0,saveT=0,hudT=0,netT=0,msgT=0,resetArm=false,panelKey='';
-let role='solo',T=null,code='',myId=null,seq=0,gseq=0,pending=[],chop={id:-1,d:0},chopAt=0,pickWait={},lastHost=0,firstSt=0,teamTier=0,prevJob=null,prevRep=0,prevEv=0,prevUp='',doneShown=false,birdT=4,thunderT=5;
-let H={last:{},grants:{},chop:{},members:[]};let prevPay=-1,plantHere=null,stTick=0,pkBusy=0,lastTier=-1,mkT=40,prevMk=[1,1,1,1],noFuelT=0;
+let SID=Math.random().toString(36).slice(2,8);let role='solo',T=null,code='',myId=null,seq=0,gseq=0,pending=[],chop={id:-1,d:0},chopAt=0,pickWait={},lastHost=0,firstSt=0,teamTier=0,prevJob=null,prevRep=0,prevEv=0,prevUp='',doneShown=false,birdT=4,thunderT=5;
+let H={last:{},grants:{},chop:{},members:[],sid:{}};let prevPay=-1,plantHere=null,stTick=0,pkBusy=0,lastTier=-1,mkT=40,prevMk=[1,1,1,1],noFuelT=0;
 const others=new Map(),parts=[],floats=[],WK=[];let wkView=[];
 function tankCap(){return TANKS[clamp(W.up.tn|0,0,3)]}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
@@ -447,7 +447,7 @@ function hostNet(){
  let tt=TOOLS[M.toolMax].t;
  for(const p of ps){if(!H.members.includes(p.id))continue;const b=p.blob,id=p.id,tl=clamp(b.tl|0,0,TOOLS.length-1);tt=Math.max(tt,TOOLS[clamp(Math.max(b.tm|0,tl),0,TOOLS.length-1)].t);
   if(Array.isArray(b.ch)){const tid=b.ch[0]|0,d=+b.ch[1]||0,prev=H.chop[id];const delta=clamp(prev&&prev.id===tid?d-prev.d:d,0,40);H.chop[id]={id:tid,d};if(delta>0)applyDmg(trees[tid],delta,b.nf?1:TOOLS[tl].t,false,+b.x,+b.y)}
-  if(!(id in H.last)){H.last[id]=0;H.grants[id]=[]}
+  if(!(id in H.last)||H.sid[id]!==b.sid){H.last[id]=0;H.grants[id]=[];H.sid[id]=b.sid}
   if(Array.isArray(b.a))for(const a of b.a){if(!Array.isArray(a))continue;const s=+a[0]||0;if(s<=H.last[id])continue;H.last[id]=s;
    const g=hostAct(a.slice(1));if(g){H.grants[id].push([s,...g]);if(H.grants[id].length>8)H.grants[id].shift()}}}
  teamTier=tt}
@@ -506,7 +506,7 @@ function clientSync(st){if(!st||typeof st!=='object')return;
  if(Array.isArray(ak)){const s=+ak[0]||0;pending=pending.filter(a=>a[0]>s);
   for(const g of(Array.isArray(ak[1])?ak[1]:[]))if(Array.isArray(g)&&(+g[0]||0)>gseq){gseq=+g[0];applyGrant(g.slice(1))}}
  if(performance.now()-firstSt>5000&&Array.isArray(st.pl)&&!st.pl.includes(myId))leave('Das Spiel ist schon voll (höchstens 4 Spieler).')}
-function act(a){if(isHost()){const g=hostAct(a);if(g)applyGrant(g)}else{pending.push([++seq,...a]);if(pending.length>24)pending.shift()}}
+function act(a){if(isHost()){const g=hostAct(a);if(g)applyGrant(g)}else{pending.push([++seq,...a]);if(pending.length>80){const i=pending.findIndex(x=>x[1]==='pw'||x[1]==='gt');pending.splice(i>=0?i:0,1)}}}
 function applyGrant(g){const k=g[0];if(k==='pk')pkBusy=0;
  if(k==='pk'&&(g[2]|0)>0){const n=g[2]|0;M.carry[clamp(g[1]|0,0,3)]+=n;floatTxt(P.x,P.y-30,`+${n} fm`,'#ffe9a8');sfx('pick')}
  if(k==='ar'){const A=AREAS[g[1]|0];if(A){toast(`Land gekauft: ${A.n}! Der Zaun ist weg.`,4000);sfx('win')}}
@@ -568,7 +568,7 @@ async function peerTransport(c,host){
    p.on('error',e=>fail(new Error(e.type==='peer-unavailable'?'Kein Spiel mit diesem Code gefunden.':'Verbindung fehlgeschlagen ('+e.type+').')));
    t.setBlob=b=>{if(t.c&&t.c.open)try{t.c.send(b)}catch(_){}};
    t.peers=()=>performance.now()-(t.rx||0)>2500?[]:Object.entries(t.all).map(([k,v])=>({id:k,blob:v,me:k===t.id}));}})}
-function myBlob(){const b={n:M.name||'Spieler',x:Math.round(P.x),y:Math.round(P.y),f:Math.round(P.face*100)/100,w:P.swing?1:0,z:P.stun>0?1:0,k:M.cart,ld:Math.round(Math.min(1,load()/cap())*100)/100,tl:M.tool,mv:P.mv,tm:M.toolMax,lf:TOOLS[M.tool].f&&M.fuel<3?1:0,nf:TOOLS[M.tool].f&&M.fuel<=0?1:0,ch:[chop.id,Math.round(chop.d*100)/100],a:pending.slice(-12)};
+function myBlob(){const b={n:M.name||'Spieler',x:Math.round(P.x),y:Math.round(P.y),f:Math.round(P.face*100)/100,w:P.swing?1:0,z:P.stun>0?1:0,k:M.cart,ld:Math.round(Math.min(1,load()/cap())*100)/100,tl:M.tool,mv:P.mv,tm:M.toolMax,lf:TOOLS[M.tool].f&&M.fuel<3?1:0,nf:TOOLS[M.tool].f&&M.fuel<=0?1:0,ch:[chop.id,Math.round(chop.d*100)/100],a:pending.slice(0,16),sid:SID};
  if(role==='host'){b.h=1;b.st=buildSt()}return b}
 function netTick(){if(!T)return;const now=performance.now();
  if(role==='host')hostNet();
@@ -586,7 +586,7 @@ const nm=$('#nm');nm.value=M.name||'';
 function lobbyMsg(t){$('#lMsg').textContent=t}
 function setBusy(b){for(const id of['#bSolo','#bHost','#bJoin'])$(id).disabled=b}
 function genCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.floor(Math.random()*A.length)];return s}
-function resetSession(){seq=0;gseq=0;pending=[];chop={id:-1,d:0};pickWait={};H={last:{},grants:{},chop:{},members:[]};others.clear();firstSt=0;prevJob=null;prevRep=W.rep;prevEv=W.ev.k;prevUp='';doneShown=W.done;prevMk=W.mk.slice();lastTier=-1;pkBusy=0;P.x=155;P.y=1000;P.stun=0;target=null;teamTier=TOOLS[M.toolMax].t;wkView=[]}
+function resetSession(){SID=Math.random().toString(36).slice(2,8);seq=0;gseq=0;pending=[];chop={id:-1,d:0};pickWait={};H={last:{},grants:{},chop:{},members:[],sid:{}};others.clear();firstSt=0;prevJob=null;prevRep=W.rep;prevEv=W.ev.k;prevUp='';doneShown=W.done;prevMk=W.mk.slice();lastTier=-1;pkBusy=0;P.x=155;P.y=1000;P.stun=0;target=null;teamTier=TOOLS[M.toolMax].t;wkView=[]}
 async function start(mode){
  auInit();M.name=nm.value.trim().slice(0,14);saveMe();
  if(mode==='solo'){role='solo';T=null;code='';loadWorld();resetSession();closeLobby();openPanel('jobs');if(regrown){regrown=false;toast('Der Wald ist jetzt viel dichter und komplett nachgewachsen. Geld, Ruf und Ausbau bleiben.',6000)}return}
