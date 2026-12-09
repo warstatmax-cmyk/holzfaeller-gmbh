@@ -38,6 +38,12 @@ body{background:#2d4a22;color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-se
 #ev{background:rgba(120,20,10,.88)}
 .bar{height:6px;background:rgba(255,255,255,.18);border-radius:3px;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);width:0}
 .bar.g i{background:#8fd14f}
+#chatLog{position:fixed;left:12px;bottom:96px;width:min(380px,70vw);display:flex;flex-direction:column;gap:4px;pointer-events:none;z-index:6}
+#chatLog div{background:rgba(18,24,15,.78);color:#f3f0e2;border-radius:10px;padding:5px 10px;font-size:14px;font-weight:600;transition:opacity .6s;overflow-wrap:anywhere}#chatLog div b{margin-right:6px}#chatLog div.old{opacity:0}
+#chatLog.open div.old{opacity:1}
+#chatF{position:fixed;left:12px;bottom:56px;width:min(380px,70vw);display:none;z-index:7}#chatF.on{display:block}#chatF input{width:100%;padding:9px 12px;border-radius:10px;border:2px solid var(--acc);font:inherit;font-size:15px}
+#chatBtn{position:fixed;right:142px;bottom:62px;z-index:20;background:rgba(18,24,15,.84);color:#f3f0e2;display:none}
+@media(max-width:600px){#chatBtn{right:12px;bottom:110px}#chatLog{bottom:126px}}
 #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:rgba(18,24,15,.9);color:#fff;font-weight:800;padding:10px 16px;border-radius:12px;max-width:min(92vw,520px);text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:5}
 #toast.on{opacity:1}
 #achv{position:fixed;left:50%;top:76px;transform:translate(-50%,-20px);background:#ffd23f;color:#3a2a00;font-weight:800;padding:8px 16px;border-radius:12px;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;z-index:6;text-align:center;max-width:92vw}
@@ -111,6 +117,9 @@ body.pad button:focus,body.pad input:focus{outline:4px solid #ffd23a;outline-off
   <div class="chip" id="job"><small id="hJobT">Kein Auftrag</small><span id="hJob">Im Sägewerk annehmen</span><div class="bar"><i id="hJobBar"></i></div></div>
 </div>
 <div id="toast" role="status"></div>
+<div id="chatLog" aria-live="polite"></div>
+<form id="chatF" autocomplete="off"><input id="chatIn" maxlength="120" placeholder="Nachricht an alle, Enter zum Senden"></form>
+<button id="chatBtn" aria-label="Chat">💬 Chat</button>
 <div id="achv" role="status"></div>
 <button id="millBtn">Sägewerk öffnen (E)</button>
 <div id="plantBar" role="group" aria-label="Baum pflanzen"><span>Pflanzen:</span><button data-pt="0">1 Birke 5 €</button><button data-pt="1">2 Fichte 10 €</button><button data-pt="2">3 Eiche 25 €</button><button data-pt="3">4 Mammut 60 €</button></div>
@@ -164,6 +173,7 @@ body.pad button:focus,body.pad input:focus{outline:4px solid #ffd23a;outline-off
       <li><b>Landschaftsgärtner</b> (Firma ausbauen) pflügen Stümpfe und pflanzen von selbst neu. Welche Sorte, stellst du in der Werkstatt ein. Mit der <b>Sämaschine</b> am Forsttraktor sät ihr ganze Felder auf einmal.</li>
       <li><b>Holzlager</b> (Werkstatt): Überschüssiges Holz wird eingelagert statt verkauft. Im Sägewerk verkauft ihr es später zum besseren Preis oder liefert es für einen Auftrag. Eure Holzfäller fällen nur, was der Auftrag braucht, sonst pflügen und pflanzen sie.</li>
       <li><b>Teleporter</b> (Für Tycoons): Mit T springst du sofort in jedes eurer Gebiete oder besuchst eure Außenstellen. Ein Chefbesuch verdoppelt dort 5 Minuten lang die Produktion.</li>
+      <li><b>Chat:</b> Im Mehrspieler mit Enter oder C schreiben, Enter schickt die Nachricht ab. Beim Beitreten stellt die Firma dir eigenes Werkzeug, dein Solo-Spiel bleibt unverändert.</li>
       <li><b>Mehr Land:</b> Hinter dem Mammut-Hain liegen der Mischwald Ost und der Urwald. Kauft sie im Imperium, sobald euer Ruf reicht.</li>
       <li><b>Controller:</b> Einfach anschließen und einen Knopf drücken. Linker Stick laufen, A fällen, X Sägewerk, Y Karte, im Menü mit dem Steuerkreuz wählen und A drücken, B schließt.</li>
       <li><b>Karte</b> unten links (antippen oder M zum Vergrößern). Der Pfeil an deiner Figur zeigt, wo es hingeht: zum Auftrag, zum Abladen oder zum Sägewerk.</li>
@@ -233,7 +243,7 @@ function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 (()=>{const o=ld(KOLD);if(o&&!ld(KW)){const logs=(o.logs||[]).map((l,i)=>({i:i+1,t:l.t|0,fm:l.fm|0,x:+l.x||0,y:+l.y||0,a:+l.a||0}));
  sv(KW,{...WDEF(),money:+o.money||0,rep:o.rep|0,felled:o.felled||[],logs,logSeq:logs.length+1,stats:{...WDEF().stats,...(o.stats||{})},time:+o.time||0,done:!!o.done});
  sv(KME,{...MDEF(),tool:o.tool|0,cart:o.cart|0,fuel:+o.fuel||0,carry:Array.isArray(o.carry)?o.carry:[0,0,0,0]})}})();
-let W=WDEF(),M=Object.assign(MDEF(),ld(KME)||{});
+let W=WDEF(),M=Object.assign(MDEF(),ld(KME)||{});const GEARK=['tool','cart','toolMax','cartMax','fuel','carry'];if(M.solo&&typeof M.solo==='object'){for(const k of GEARK)if(k in M.solo)M[k]=M.solo[k];delete M.solo}
 if(!Array.isArray(M.carry)||M.carry.length!==4)M.carry=[0,0,0,0];
 if(!Array.isArray(M.ach))M.ach=[];
 M.tool=clamp(M.tool|0,0,TOOLS.length-1);M.cart=clamp(M.cart|0,0,CARTS.length-1);M.toolMax=clamp(Math.max(M.toolMax|0,M.tool),0,TOOLS.length-1);M.cartMax=clamp(Math.max(M.cartMax|0,M.cart),0,CARTS.length-1);
@@ -585,7 +595,16 @@ async function peerTransport(c,host){
    p.on('error',e=>fail(new Error(e.type==='peer-unavailable'?'Kein Spiel mit diesem Code gefunden.':'Verbindung fehlgeschlagen ('+e.type+').')));
    t.setBlob=b=>{if(t.c&&t.c.open)try{t.c.send(b)}catch(_){}};
    t.peers=()=>performance.now()-(t.rx||0)>2500?[]:Object.entries(t.all).map(([k,v])=>({id:k,blob:v,me:k===t.id}));}})}
-function myBlob(){const b={n:M.name||'Spieler',x:Math.round(P.x),y:Math.round(P.y),f:Math.round(P.face*100)/100,w:P.swing?1:0,z:P.stun>0?1:0,k:M.cart,ld:Math.round(Math.min(1,load()/cap())*100)/100,tl:M.tool,mv:P.mv,tm:M.toolMax,lf:TOOLS[M.tool].f&&M.fuel<3?1:0,nf:TOOLS[M.tool].f&&M.fuel<=0?1:0,ch:[chop.id,Math.round(chop.d*100)/100],a:pending.slice(0,16),sid:SID};
+const CHAT={mine:[],seq:0,seen:{},log:[]};
+function chatAdd(name,txt,col){const el=document.createElement('div'),b=document.createElement('b');b.textContent=name+':';b.style.color=col||'#ffd27a';el.append(b,document.createTextNode(txt));$('#chatLog').appendChild(el);CHAT.log.push(el);while(CHAT.log.length>8)CHAT.log.shift().remove();setTimeout(()=>el.classList.add('old'),12000)}
+function chatOpen(){if(!T)return;$('#chatF').classList.add('on');$('#chatLog').classList.add('open');for(const k in keys)keys[k]=false;setTimeout(()=>$('#chatIn').focus(),0)}
+function chatClose(){$('#chatF').classList.remove('on');$('#chatLog').classList.remove('open');$('#chatIn').blur()}
+$('#chatF').addEventListener('submit',e=>{e.preventDefault();const v=$('#chatIn').value.trim().slice(0,120);$('#chatIn').value='';if(v&&T){CHAT.mine.push([++CHAT.seq,v]);if(CHAT.mine.length>4)CHAT.mine.shift();chatAdd(M.name||'Ich',v,'#ff9a4a');sfx('pick')}chatClose()});
+$('#chatIn').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();chatClose()}e.stopPropagation()});
+$('#chatBtn').addEventListener('click',()=>$('#chatF').classList.contains('on')?chatClose():chatOpen());
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||!T||blocked())return;if(e.key==='Enter'||e.code==='KeyC'){e.preventDefault();chatOpen()}});
+function chatRx(id,b){if(!Array.isArray(b.cm))return;const last=CHAT.seen[id]|0;let mx=last;for(const m of b.cm){if(!Array.isArray(m))continue;const q=+m[0]||0;if(q>last){if(last||CHAT.seen[id]!=null)chatAdd(String(b.n||'Spieler').slice(0,14),String(m[1]||'').slice(0,120),'#ffd27a'),sfx('chime');mx=Math.max(mx,q)}}CHAT.seen[id]=mx}
+function myBlob(){const b={n:M.name||'Spieler',x:Math.round(P.x),y:Math.round(P.y),f:Math.round(P.face*100)/100,w:P.swing?1:0,z:P.stun>0?1:0,k:M.cart,ld:Math.round(Math.min(1,load()/cap())*100)/100,tl:M.tool,mv:P.mv,tm:M.toolMax,lf:TOOLS[M.tool].f&&M.fuel<3?1:0,nf:TOOLS[M.tool].f&&M.fuel<=0?1:0,ch:[chop.id,Math.round(chop.d*100)/100],a:pending.slice(0,16),sid:SID,cm:CHAT.mine};
  if(role==='host'){b.h=1;b.st=buildSt()}return b}
 function netTick(){if(!T)return;const now=performance.now();
  if(role==='host')hostNet();
@@ -594,6 +613,7 @@ function netTick(){if(!T)return;const now=performance.now();
  if(role==='client'){const hb=ps.find(p=>p.blob&&p.blob.h&&!p.me);if(hb){lastHost=now;clientSync(hb.blob.st)}else if(now-lastHost>(firstSt?5000:8000))return leave(firstSt?'Die Verbindung zum Host ist weg.':'Kein Spiel mit diesem Code gefunden.')}
  const seen=new Set();
  for(const p of ps){if(p.me||!p.blob||typeof p.blob!=='object')continue;const b=p.blob;seen.add(p.id);
+  chatRx(p.id,b);
   let o=others.get(p.id);if(!o){o={x:+b.x||0,y:+b.y||0,col:PAL[others.size%PAL.length],chopT:0,walk:0};others.set(p.id,o)}
   o.tx=clamp(+b.x||0,0,WW);o.ty=clamp(+b.y||0,0,WT);o.face=+b.f||0;o.swing=b.w?1:0;o.stun=b.z?1:0;o.cart=clamp(b.k|0,0,CARTS.length-1);o.tl=clamp(b.tl|0,0,TOOLS.length-1);o.ld=clamp(+b.ld||0,0,1);o.mv=b.mv?1:0;o.lf=b.lf?1:0;o.name=String(b.n||'Spieler').slice(0,14)}
  for(const id of [...others.keys()])if(!seen.has(id))others.delete(id)}
@@ -603,7 +623,7 @@ const nm=$('#nm');nm.value=M.name||'';
 function lobbyMsg(t){$('#lMsg').textContent=t}
 function setBusy(b){for(const id of['#bSolo','#bHost','#bJoin'])$(id).disabled=b}
 function genCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.floor(Math.random()*A.length)];return s}
-function resetSession(){SID=Math.random().toString(36).slice(2,8);seq=0;gseq=0;pending=[];chop={id:-1,d:0};pickWait={};H={last:{},grants:{},chop:{},members:[],sid:{}};others.clear();firstSt=0;prevJob=null;prevRep=W.rep;prevEv=W.ev.k;prevUp='';doneShown=W.done;prevMk=W.mk.slice();lastTier=-1;pkBusy=0;P.x=155;P.y=1000;P.stun=0;target=null;teamTier=TOOLS[M.toolMax].t;wkView=[]}
+function resetSession(){CHAT.mine=[];CHAT.seq=0;CHAT.seen={};SID=Math.random().toString(36).slice(2,8);seq=0;gseq=0;pending=[];chop={id:-1,d:0};pickWait={};H={last:{},grants:{},chop:{},members:[],sid:{}};others.clear();firstSt=0;prevJob=null;prevRep=W.rep;prevEv=W.ev.k;prevUp='';doneShown=W.done;prevMk=W.mk.slice();lastTier=-1;pkBusy=0;P.x=155;P.y=1000;P.stun=0;target=null;teamTier=TOOLS[M.toolMax].t;wkView=[]}
 async function start(mode){
  auInit();M.name=nm.value.trim().slice(0,14);saveMe();
  if(mode==='solo'){role='solo';T=null;code='';loadWorld();resetSession();closeLobby();openPanel('jobs');if(regrown){regrown=false;toast('Der Wald ist jetzt viel dichter und komplett nachgewachsen. Geld, Ruf und Ausbau bleiben.',6000)}return}
@@ -619,12 +639,14 @@ async function start(mode){
   else{const rt=await roomTransport(c).catch(()=>null);if(rt){lobbyMsg('Suche das Spiel …');for(let i=0;i<40&&!rt.peers().some(p=>p.blob&&p.blob.h&&!p.me);i++)await sleep(100);if(rt.peers().some(p=>p.blob&&p.blob.h&&!p.me))t=rt;else rt.close()}
    if(!t){lobbyMsg('Suche das Spiel über das Internet …');t=await peerTransport(c,false)}}
   T=t;code=c;myId=t.id;role=mode==='host'?'host':'client';
+  if(role==='client'){M.solo={};for(const k of GEARK)M.solo[k]=JSON.parse(JSON.stringify(M[k]));if(!M.coop||typeof M.coop!=='object')M.coop={};const g=M.coop[c]||{tool:0,cart:0,toolMax:0,cartMax:0,fuel:0,carry:[0,0,0,0]};for(const k of GEARK)M[k]=JSON.parse(JSON.stringify(g[k]??MDEF()[k]));saveMe()}
   if(role==='host')loadWorld();else{W=WDEF();W.money=0;resetTrees();WK.length=0}
   resetSession();lastHost=performance.now();closeLobby();
   if(role==='host'){toast(`Spiel erstellt! Code: ${c} – schick ihn deinen Freunden.`,6000);openPanel('jobs')}else toast('Verbunden! Ihr arbeitet jetzt in derselben Firma.',4000);
  }catch(e){lobbyMsg(e&&e.message?e.message:'Verbindung fehlgeschlagen.')}
  setBusy(false)}
-function leave(why){if(T){try{T.close()}catch(_){}}T=null;if(role==='host')saveWorld();role='solo';closePanel();others.clear();loadWorld();$('#lobby').classList.add('on');lobbyMsg(why||'')}
+function leave(why){if(role==='client'&&M.solo){if(!M.coop)M.coop={};const g={};for(const k of GEARK)g[k]=JSON.parse(JSON.stringify(M[k]));M.coop[code]=g;const ks=Object.keys(M.coop);if(ks.length>10)delete M.coop[ks[0]];for(const k of GEARK)M[k]=M.solo[k];delete M.solo;saveMe()}
+ if(T){try{T.close()}catch(_){}}T=null;if(role==='host')saveWorld();role='solo';closePanel();others.clear();loadWorld();$('#lobby').classList.add('on');lobbyMsg(why||'')}
 function closeLobby(){$('#lobby').classList.remove('on');lobbyMsg('')}
 $('#bSolo').addEventListener('click',()=>start('solo'));
 $('#bHost').addEventListener('click',()=>start('host'));
@@ -880,7 +902,7 @@ function draw(){
  if(flash>0&&!RM){ctx.fillStyle=`rgba(255,255,255,${flash*.6})`;ctx.fillRect(0,0,cv.width,cv.height)}
  world();ctx.font='800 17px Nunito,sans-serif';ctx.textAlign='center';
  for(const f of floats){ctx.globalAlpha=Math.min(1,f.life);ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillText(f.txt,f.x+1,f.y+1);ctx.fillStyle=f.col;ctx.fillText(f.txt,f.x,f.y)}ctx.globalAlpha=1}
-function hud(){$('#tpBtn').style.display=W.up.tp&&!$('#lobby').classList.contains('on')?'block':'none';
+function hud(){$('#chatBtn').style.display=T&&!$('#lobby').classList.contains('on')?'block':'none';$('#tpBtn').style.display=W.up.tp&&!$('#lobby').classList.contains('on')?'block':'none';
  GD=$('#lobby').classList.contains('on')?null:guide();miniT++;if(miniT%6===0||mini.classList.contains('big')&&miniT%2===0)drawMini();
  $('#hMoney').textContent=eur(W.money);
  $('#hCartN').textContent='Ladung · '+CARTS[M.cart].n;$('#hLoad').textContent=`${load()} / ${cap()} fm`;$('#hLoadBar').style.width=Math.min(100,load()/cap()*100)+'%';
