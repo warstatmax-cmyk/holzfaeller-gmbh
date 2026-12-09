@@ -85,6 +85,16 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}summar
 .ach div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;color:var(--muted)}
 .ach div b{display:block;color:var(--muted)}.ach div.ok{border-color:#e0b400;background:light-dark(#fff6cf,#3a3416);color:var(--ink)}.ach div.ok b{color:var(--ink)}
 .note{font-size:13px;color:var(--muted);margin-top:12px}
+.sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,178px),1fr));gap:10px;margin-top:10px}
+.tile{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:7px}
+.tile .hd{display:flex;gap:10px;align-items:center}.tile .hd b{font-size:15px;line-height:1.2;hyphens:auto;overflow-wrap:anywhere;min-width:0}
+.tile .ic{flex:none;font-size:26px;width:46px;height:46px;display:grid;place-items:center;border-radius:12px;background:var(--soft)}
+.tile .ds{font-size:13px;color:var(--muted);flex:1}
+.tile button{width:100%}.tile .price{text-align:center;padding:8px 0;color:#2f8a2f}
+.tile.now{border:2px solid var(--acc)}.tile.lockd .ic{filter:grayscale(.6);opacity:.75}
+.tile.gold{background:light-dark(#fff9e0,#2f2a14);border-color:#e0b400}.tile.gold .ic{background:#ffe680}
+.pips{display:flex;gap:4px}.pips i{flex:1;max-width:26px;height:6px;border-radius:3px;background:var(--line)}.pips i.on{background:var(--acc)}
+.shopnav{margin-top:12px}.shopnav button{font-size:14px}
 body.pad button:focus,body.pad input:focus{outline:4px solid #ffd23a;outline-offset:2px}
 #lMsg{font-weight:800;min-height:1.4em;color:var(--ink)}
 @media(max-width:600px){.chip{font-size:13px;padding:5px 9px}.brand{font-size:16px}#job{margin-left:0;min-width:0;flex:1 1 100%}.ph h2{font-size:24px}}
@@ -556,7 +566,7 @@ async function peerTransport(c,host){
  return new Promise((res,rej)=>{let done=false;const t={all:{},blobs:new Map(),conns:new Map()};
   const fail=e=>{if(!done){done=true;try{t.p.destroy()}catch(_){}rej(e)}};
   t.close=()=>{try{t.p.destroy()}catch(_){}};
-  if(host){const p=t.p=new Peer('holzgmbh-'+c);t.id='host';
+  if(host){const p=t.p=new Peer('holzgmbh-'+c);t.id='host';setTimeout(()=>fail(new Error('Der Mehrspieler-Server antwortet nicht.')),9000);
    p.on('open',()=>{done=true;res(t)});
    p.on('error',e=>fail(new Error(e.type==='unavailable-id'?'Dieser Code ist gerade belegt. Versuch es nochmal.':'Verbindung fehlgeschlagen ('+e.type+').')));
    p.on('connection',cn=>{t.conns.set(cn.peer,cn);cn.on('data',d=>{if(d&&typeof d==='object')t.blobs.set(cn.peer,d)});cn.on('close',()=>{t.conns.delete(cn.peer);t.blobs.delete(cn.peer)})});
@@ -871,7 +881,7 @@ function hud(){$('#tpBtn').style.display=W.up.tp&&!$('#lobby').classList.contain
  if(T){$('#hCode').textContent=`Code ${code}${role==='host'?' · du bist Host':''}`;const names=[...others.values()].map(o=>o.name);$('#hPl').textContent=names.length?'Du, '+names.join(', '):'Warte auf Mitspieler …'}
  const pb=$('#plantBar'),showP=!!plantHere&&!panelOpen&&!$('#lobby').classList.contains('on');pb.style.display=showP?'flex':'none';if(showP)pb.querySelectorAll('button').forEach((b,i)=>b.disabled=W.money<SEED[i]);
  $('#millBtn').style.display=sellHere&&!panelOpen?'block':'none';$('#millBtn').textContent=(inMill?'Sägewerk':'Abladeplatz')+' öffnen (E)';
- if(panelOpen){const k=JSON.stringify([tab,Math.floor(W.money),M.tool,M.cart,!!W.job,W.job&&W.job.done,(W.offers||[]).map(o=>o.c+'.'+o.a),W.stats.fm,resetArm,teamTier,W.up,W.gdT,W.sto,W.lgM,M.ach.length,JSON.stringify(W.em),Math.round((W.emInc||0)/100),W.mk.map(v=>Math.round(v*50)),Math.ceil(W.offT/10)]);if(k!==panelKey){panelKey=k;renderPanel()}}}
+ if(panelOpen){const k=JSON.stringify([tab,Math.floor(W.money),M.tool,M.cart,!!W.job,W.job&&W.job.done,(W.offers||[]).map(o=>o.c+'.'+o.a),W.stats.fm,resetArm,teamTier,W.up,W.gdT,shopTab,W.sto,W.lgM,M.ach.length,JSON.stringify(W.em),Math.round((W.emInc||0)/100),W.mk.map(v=>Math.round(v*50)),Math.ceil(W.offT/10)]);if(k!==panelKey){panelKey=k;renderPanel()}}}
 
 /* ---------- 3D-Ansicht (Three.js, wird erst bei Bedarf geladen) ---------- */
 const THREE_URL='https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js',KVIEW='holzfaeller-ansicht';
@@ -1222,15 +1232,22 @@ function jobsHTML(){
   return`<div class="card"><div class="tx"><b>${CLIENTS[o.c]}${o.r?'<span class="tag">Eilauftrag</span>':''}</b><span>${o.a} fm ${TYPES[o.t].n} in ${mmss(o.s)} · Marktwert ${eur(o.a*priceOf(o.t))} · Strafe bei Verspätung ${eur(o.b*.25)}</span></div>
   <div class="price">+${eur(o.b)} Prämie</div><button class="buy" data-act="accept" data-i="${i}" ${lock?'disabled':''}>${lock?'Braucht '+need:'Annehmen'}</button></div>`}).join('')+
   `<p class="note">Die Zeit startet sofort nach dem Annehmen. Wer in der ersten Hälfte der Zeit liefert, bekommt 20 % Schnell-Bonus. Neue Angebote kommen in etwa ${mmss(W.offT)}.</p>`+marketHTML()}
+const SVGSAW=c=>`<svg viewBox="0 6 32 18" width="40" height="23"><rect x="3" y="11" width="12" height="11" rx="3" fill="${c}"/><rect x="5" y="8" width="7" height="4" rx="2" fill="#333"/><path d="M14 13h13a3 3 0 0 1 0 6H14z" fill="#b9c0c4" stroke="#555" stroke-width="1" stroke-dasharray="2 1.4"/><rect x="1" y="14" width="3" height="6" rx="1" fill="#333"/></svg>`;const ICT=['🪚','🪓',SVGSAW('#ff6a13'),SVGSAW('#f2b705'),'🏗️'],ICC=['🎒','🛒','🛞','🚜','🚚','🚛'],ICU={gd:'🌱',sm:'🌾',sh:'🔪',lj:'👷',tn:'⛽',tk:'🛢️',pf:'⛏️',lg:'🏚️',saw:'🏭',dep:'📍',off:'🏢',lf:'📦',wt:'🚚',wk:'🪵',tp:'🌀',gs:'🧬',xl:'👥',hq:'🏙️',kc:'👑'};
+const SHOPT=[['eq','🧰 Ausrüstung',['sh','tn','lf']],['crew','👷 Mitarbeiter',['lj','wk','wt','gd','tk']],['bld','🏭 Gebäude',['saw','lg','dep','off','pf','sm']],['ty','👑 Tycoon',UPX.map(u=>u.k)]];let shopTab='eq';
 function shopHTML(){
-const row=(arr,cur,kind,desc,max)=>arr.map((x,i)=>`<div class="card ${i===cur?'now':''}"><div class="tx"><b>${x.n}</b><span>${desc(x)}</span></div>
-  ${i===cur?'<div class="price">Im Einsatz</div>':i<=max?`<div class="price">Gehört dir</div><button class="ghost" data-act="use-${kind}" data-i="${i}">Benutzen</button>`:`<div class="price">${eur(x.p)}</div><button class="buy" data-act="${kind}" data-i="${i}" ${W.money<x.p?'disabled':''}>Kaufen</button>`}</div>`).join('');
- const upRow=u=>{const lvl=W.up[u.k],max=u.p.length,price=u.p[lvl],name=u.k==='dep'&&lvl<max?DEPOTS[lvl].n:u.n;
-  return`<div class="card"><div class="tx"><b>${name}</b><span>${u.d} · Stufe ${lvl} von ${max}</span></div>${price==null?'<div class="price">Fertig ausgebaut</div>':`<div class="price">${eur(price)}</div><button class="buy" data-act="up" data-k="${u.k}" ${W.money<price?'disabled':''}>Ausbauen</button>`}</div>`};const ups=UPG0.map(upRow).join(''),upx=`<h3>Für Tycoons</h3>`+UPX.map(upRow).join('');
+ const pips=(l,m)=>m>1?`<div class="pips">${Array.from({length:m},(_,i)=>`<i class="${i<l?'on':''}"></i>`).join('')}</div>`:'';
+ const tile=(ic,name,desc,l,m,foot,cls='')=>`<div class="tile ${cls}"><div class="hd"><div class="ic">${ic}</div><b>${name}</b></div><div class="ds">${desc}</div>${pips(l,m)}${foot}</div>`;
+ const own=(arr,cur,kind,max,ics,desc)=>arr.map((x,i)=>tile(ics[i]||'❔',x.n,desc(x),0,0,i===cur?'<div class="price">✔ Im Einsatz</div>':i<=max?`<button class="ghost" data-act="use-${kind}" data-i="${i}">Benutzen</button>`:`<button class="buy" data-act="${kind}" data-i="${i}" ${W.money<x.p?'disabled':''}>${eur(x.p)}</button>`,i===cur?'now':i<=max?'':'lockd')).join('');
+ const up=k=>{const u=UPG.find(x=>x.k===k);if(!u)return'';const lvl=W.up[u.k]|0,max=u.p.length,price=u.p[lvl],name=u.k==='dep'&&lvl<max?DEPOTS[lvl].n:u.n;
+  return tile(ICU[k]||'❔',name,u.d,lvl,max,price==null?'<div class="price">✔ Fertig ausgebaut</div>':`<button class="buy" data-act="up" data-k="${u.k}" ${W.money<price?'disabled':''}>${lvl?'⬆ ':''}${eur(price)}</button>`,price==null?'now':UPX.some(x=>x.k===k)?'gold':'')};
  const gset=W.up.gd?`<h3>Landschaftsgärtner pflanzen</h3><div class="seg">${[[-1,'Wie vorher'],[0,'Birke'],[1,'Fichte'],[2,'Eiche'],[3,'Mammut'],[-2,'Pause']].map(([v,n])=>`<button class="ghost" aria-pressed="${W.gdT===v}" data-act="gt" data-v="${v}">${n}</button>`).join('')}</div><p class="note">Gärtner pflügen Stümpfe und setzen Setzlinge. Der Samen wird aus der Firmenkasse bezahlt.</p>`:'';
- return`<h3>Firma ausbauen${T?' (für alle)':''}</h3>`+ups+gset+upx+`<h3>Dein Werkzeug</h3>`+row(TOOLS,M.tool,'tool',x=>`Kraft ${x.d} · fällt bis ${TYPES[x.t].n}${x.f?' · braucht Sprit':''}${x.r>40?' · große Reichweite':''}`,M.toolMax)+
- `<h3>Dein Fahrzeug</h3>`+row(CARTS,M.cart,'cart',x=>`${Math.round(x.c*LF[W.up.lf|0])} fm pro Fahrt · Tempo ${x.s}${x.n==='Forsttraktor'?' · kann Baumstümpfe wegpflügen':''}`,M.cartMax)+
- `<p class="note">${T?'Jeder kauft sein eigenes Werkzeug, bezahlt wird aus der gemeinsamen Firmenkasse. ':''}Sprit: Kettensägen und Harvester haben einen ${tankCap()}-Liter-Tank. Im Sägewerk und auf Abladeplätzen wird automatisch für ${FUELP} €/l nachgetankt. Volle Ladung macht dich etwas langsamer.</p>`}
+ const T0=SHOPT.find(x=>x[0]===shopTab)||SHOPT[0];
+ let body='';
+ if(T0[0]==='eq')body=`<h3>Dein Werkzeug</h3><div class="sg">${own(TOOLS,M.tool,'tool',M.toolMax,ICT,x=>`Kraft ${x.d} · fällt bis ${TYPES[x.t].n}${x.f?' · braucht Sprit':''}${x.r>40?' · große Reichweite':''}`)}</div>
+  <h3>Dein Fahrzeug</h3><div class="sg">${own(CARTS,M.cart,'cart',M.cartMax,ICC,x=>`${Math.round(x.c*LF[W.up.lf|0])} fm pro Fahrt · Tempo ${x.s}${x.n==='Forsttraktor'?' · pflügt Baumstümpfe':''}`)}</div>
+  <h3>Für alle${T?' im Team':''}</h3><div class="sg">${T0[2].map(up).join('')}</div>`+`<p class="note">${T?'Jeder kauft sein eigenes Werkzeug, bezahlt wird aus der gemeinsamen Firmenkasse. ':''}Sprit: Kettensägen und Harvester haben einen ${tankCap()}-Liter-Tank. Im Sägewerk und auf Abladeplätzen wird automatisch für ${FUELP} €/l nachgetankt. Volle Ladung macht dich etwas langsamer.</p>`;
+ else body=`<div class="sg">${T0[2].map(up).join('')}</div>`+(T0[0]==='crew'?gset:'')+(T0[0]==='ty'?'<p class="note">Richtig teure Ausbauten für alle, die schon alles haben.</p>':'');
+ return`<div class="seg shopnav">${SHOPT.map(t=>`<button class="ghost" aria-pressed="${t[0]===T0[0]}" data-act="stab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>`+body}
 function areasHTML(){const l=W.up.ar|0;return AREAS.map((A,i)=>{const own=i<l,next=i===l,lock=W.rep<A.r;
   const btn=own?'<div class="price">Gehört euch</div>':!next?'<div class="price">Erst das Land davor kaufen</div>':lock?`<div class="price">Braucht Ruf ${A.r}</div>`:`<div class="price">${eur(A.p)}</div><button class="buy" data-act="ar" ${W.money<A.p?'disabled':''}>Kaufen</button>`;
   return`<div class="card ${own?'now':''}"><div class="tx"><b>${A.n}</b><span>${A.d}</span></div>${btn}</div>`}).join('')}
@@ -1271,6 +1288,7 @@ $('#mill').addEventListener('click',e=>{
  if(a==='use-cart'&&i<=M.cartMax){M.cart=i;const over=load()-cap();if(over>0)toast('Achtung: Zu viel Holz für dieses Fahrzeug. Erst abladen.');toast('Fahrzeug gewechselt: '+CARTS[i].n)}
  if(a==='up')act(['up',b.dataset.k]);
  if(a==='em')act(['em',b.dataset.k]);
+ if(a==='stab')shopTab=b.dataset.v;
  if(a==='ar')act(['ar']);
  if(a==='ls')act(['ls',i]);
  if(a==='lm')act(['lm',+b.dataset.v]);
